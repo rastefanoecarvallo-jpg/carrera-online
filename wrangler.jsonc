@@ -1,0 +1,21 @@
+{
+  // Configuración del servidor «Carrera en línea». No hace falta tocar nada aquí.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "carrera-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-01",
+
+  // La página del juego (public/index.html) se entrega gratis y sin límite.
+  // Solo /api/* y /ws (la conexión en vivo de las carreras) pasan por el programa del servidor.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/ws"]
+  },
+
+  // Cada sala de carreras es un «Durable Object» (un mini-servidor propio de esa sala).
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
