@@ -206,6 +206,10 @@ export function createWorld(cfg) {
   const laneD = i => (i - (nL - 1) / 2) * laneW;
   const nearLane = d => clamp(Math.round(d / laneW + (nL - 1) / 2), 0, nL - 1);
   const dt = FIXED;
+  // El circuito es cerrado: una caja o una mina de la «vuelta 1» también está ahí en las vueltas siguientes.
+  const cPw = trk.circ ? trk.cP : 1e9;
+  const wrapH = v => v - cPw * Math.round(v / cPw);               // distancia con signo a lo largo de la vuelta, en (-cP/2, cP/2]
+  const wrapP = v => ((v % cPw) + cPw) % cPw;                     // distancia hacia adelante, en [0, cP)
   const w = { trk, N, nL, laneW, cars: [], boxes: [], hazards: [], projs: [], events: [], t: 0, cd: 3.2, state: 'count', winner: -1, winNote: '', endTimer: 0, leadLap: 1, nextId: 1, tickN: 0, aiLevel };
   const ev = o => w.events.push(o);
 
@@ -289,7 +293,7 @@ export function createWorld(cfg) {
     let nl = c.lane;
     if (!c.item && rs() < .7) {
       let best = null, bd = 1e9;
-      for (const b of w.boxes) { if (b.cd > 0) continue; const dx = b.x - c.x; if (dx > 10 && dx < 80 && dx < bd) { bd = dx; best = b; } }
+      for (const b of w.boxes) { if (b.cd > 0) continue; const dx = trk.circ ? wrapP(b.x - c.x) : b.x - c.x; if (dx > 10 && dx < 80 && dx < bd) { bd = dx; best = b; } }
       if (best) nl = nearLane(best.d);
     }
     if (nl === c.lane && rs() < .6) nl = c.lane + (rs() < .5 ? -1 : 1);
@@ -364,7 +368,7 @@ export function createWorld(cfg) {
         if (c.dead || frozen) { tickMods(c, dt); continue; }
         tickMods(c, dt);
         if (!c.item) {
-          for (const b of w.boxes) if (b.cd <= 0 && Math.abs(b.x - c.x) < 3.4 && Math.abs(b.d - c.d) < 3.8) { c.item = POOL[Math.floor(rs() * POOL.length)]; b.cd = 5; ev({ t: 'pick', i: c.i, k: c.item }); break; }
+          for (const b of w.boxes) if (b.cd <= 0 && Math.abs(trk.circ ? wrapH(b.x - c.x) : b.x - c.x) < 3.4 && Math.abs(b.d - c.d) < 3.8) { c.item = POOL[Math.floor(rs() * POOL.length)]; b.cd = 5; ev({ t: 'pick', i: c.i, k: c.item }); break; }
         }
         if (inp.use && !c.prevUse && c.item) useItem(c);
         c.prevUse = inp.use ? 1 : 0;
@@ -387,7 +391,7 @@ export function createWorld(cfg) {
       tickMods(c, dt);
       c.laneT -= dt; if (c.laneT <= 0) { c.laneT = rnd(1, 3); chooseLane(c); }
       if (!c.item) {
-        for (const b of w.boxes) if (b.cd <= 0 && Math.abs(b.x - c.x) < 3.4 && Math.abs(b.d - c.d) < 3.8) { c.item = POOL[Math.floor(rs() * POOL.length)]; c.useAt = w.t + rnd(.7, 2.3); b.cd = 5; ev({ t: 'pick', i: c.i, k: c.item }); break; }
+        for (const b of w.boxes) if (b.cd <= 0 && Math.abs(trk.circ ? wrapH(b.x - c.x) : b.x - c.x) < 3.4 && Math.abs(b.d - c.d) < 3.8) { c.item = POOL[Math.floor(rs() * POOL.length)]; c.useAt = w.t + rnd(.7, 2.3); b.cd = 5; ev({ t: 'pick', i: c.i, k: c.item }); break; }
       } else if (w.t >= c.useAt) useItem(c);
       if (c.x >= trk.finishX && w.state === 'race') { if (!fin || c.x > fin.x) fin = c; }
     }
@@ -418,7 +422,7 @@ export function createWorld(cfg) {
         for (const c of w.cars) {
           if (c.dead || c.x < 0) continue;
           if (c.i === h.owner && (trk.circ || h.age < 1)) continue;
-          const dx = c.x - h.x;
+          const dx = trk.circ ? wrapH(c.x - h.x) : c.x - h.x;
           if (Math.abs(dx) < 3 && Math.abs(c.d - h.d) < 3.3 && dx > hd) { hd = dx; hc = c; }
         }
         if (hc) {
